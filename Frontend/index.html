@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Retinal Image Classifier</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #0f172a; color: #e2e8f0; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+    .card { background: #1e293b; border-radius: 16px; padding: 40px; width: 420px; box-shadow: 0 20px 60px #0008; }
+    h1 { font-size: 1.4rem; margin-bottom: 24px; color: #38bdf8; }
+    .upload-area { border: 2px dashed #334155; border-radius: 10px; padding: 30px; text-align: center; cursor: pointer; transition: border-color 0.2s; }
+    .upload-area:hover { border-color: #38bdf8; }
+    input[type="file"] { display: none; }
+    #preview { max-width: 100%; border-radius: 8px; margin-top: 16px; display: none; }
+    button { width: 100%; margin-top: 20px; padding: 12px; background: #38bdf8; color: #0f172a; font-weight: 700; border: none; border-radius: 8px; cursor: pointer; font-size: 1rem; transition: background 0.2s; }
+    button:hover { background: #7dd3fc; }
+    button:disabled { background: #334155; color: #64748b; cursor: not-allowed; }
+    #result { margin-top: 20px; padding: 16px; border-radius: 10px; text-align: center; display: none; }
+    .retinal { background: #064e3b; border: 1px solid #10b981; }
+    .non-retinal { background: #4c1d1d; border: 1px solid #ef4444; }
+    .label { font-size: 1.3rem; font-weight: 700; }
+    .conf { font-size: 0.9rem; margin-top: 6px; opacity: 0.8; }
+    #loading { display: none; text-align: center; margin-top: 16px; color: #94a3b8; }
+  </style>
+</head>
+<body>
+<div class="card">
+  <h1>🔬 Retinal Image Classifier</h1>
+
+  <div class="upload-area" onclick="document.getElementById('fileInput').click()">
+    <p>Click to upload an image</p>
+    <small style="color:#64748b">PNG, JPG, JPEG supported</small>
+    <img id="preview" alt="preview" />
+  </div>
+  <input type="file" id="fileInput" accept="image/*" onchange="handleFile(event)" />
+
+  <button id="submitBtn" onclick="submitImage()" disabled>Classify Image</button>
+
+  <div id="loading">⏳ Analyzing image...</div>
+
+  <div id="result">
+    <div class="label" id="label"></div>
+    <div class="conf" id="conf"></div>
+  </div>
+</div>
+
+<script>
+  let selectedFile = null;
+
+  function handleFile(e) {
+    selectedFile = e.target.files[0];
+    if (!selectedFile) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const preview = document.getElementById('preview');
+      preview.src = ev.target.result;
+      preview.style.display = 'block';
+    };
+    reader.readAsDataURL(selectedFile);
+    document.getElementById('submitBtn').disabled = false;
+    document.getElementById('result').style.display = 'none';
+  }
+
+  async function submitImage() {
+    if (!selectedFile) return;
+
+    const btn = document.getElementById('submitBtn');
+    btn.disabled = true;
+    document.getElementById('loading').style.display = 'block';
+    document.getElementById('result').style.display = 'none';
+
+    const formData = new FormData();
+    formData.append('file', selectedFile);
+
+    try {
+      const res = await fetch('http://localhost:8000/predict', {
+        method: 'POST',
+        body: formData
+      });
+      const data = await res.json();
+
+      const resultDiv = document.getElementById('result');
+      resultDiv.className = data.label === 'Retinal Image' ? 'retinal' : 'non-retinal';
+      document.getElementById('label').textContent = data.label;
+      document.getElementById('conf').textContent = `Confidence: ${data.confidence}%`;
+      resultDiv.style.display = 'block';
+    } catch (err) {
+      alert('Error connecting to server. Is the backend running?');
+    } finally {
+      document.getElementById('loading').style.display = 'none';
+      btn.disabled = false;
+    }
+  }
+</script>
+</body>
+</html>
